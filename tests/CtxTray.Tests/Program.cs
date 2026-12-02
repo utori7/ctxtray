@@ -989,6 +989,12 @@ namespace CtxTray.Tests
             // Desktop を閉じたら参考値。開き直して同じ記録のままなら、また 0 から数える。
             Equal(RateFreshness.Reference, stall.Apply(RateFreshness.Reference, next, next.AddMinutes(32)), "Desktop closed");
             Equal(RateFreshness.Behind, stall.Apply(RateFreshness.Behind, next, next.AddMinutes(33)), "counting starts over after Reference");
+
+            // 淡く（灰色で）出すのは参考値と止まっているときだけ。パネルとトレイアイコンが同じ判定を見る。
+            Check(!RateStall.IsDimmed(RateFreshness.Current), "current rates keep their colour");
+            Check(!RateStall.IsDimmed(RateFreshness.Behind), "behind (under 20 minutes) keeps its colour");
+            Check(RateStall.IsDimmed(RateFreshness.Stalled), "stalled rates are grey");
+            Check(RateStall.IsDimmed(RateFreshness.Reference), "reference rates are grey");
         }
 
         private static void RateSamples()

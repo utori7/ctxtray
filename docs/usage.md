@@ -136,6 +136,8 @@ Claude Desktop's last sample and are greyed out; those sessions' context keeps u
 has not recorded a new value for 20 minutes or more. Claude Desktop normally records every
 15 minutes while in use. Restarting Claude Desktop may fix it.
 
+In both cases the 5-hour and weekly values in the tray icon turn grey too (context keeps its colour).
+
 ## Reset times
 
 The 5-hour reset is derived from the sample history. Because samples are 5–15 minutes

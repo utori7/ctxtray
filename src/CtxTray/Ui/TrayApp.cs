@@ -784,6 +784,9 @@ namespace CtxTray.Ui
         private TrayGauge BuildGauge(string value, Snapshot snap, SessionRow worst)
         {
             var r = snap.RateLimits;
+            // レート枠の記録が止まっている・参考値のときは、パネルの淡い行と同じく灰色にする。
+            // コンテキストは transcript から毎回読む新しい値なので対象外。
+            var ratesDimmed = RateStall.IsDimmed(snap.Freshness);
 
             if (string.Equals(value, "fiveHour", StringComparison.OrdinalIgnoreCase))
             {
@@ -793,6 +796,7 @@ namespace CtxTray.Ui
                     Fraction = r.FiveHourPct / 100.0,
                     Level = Levels.ForFiveHour(r, _config),
                     Percent = r.FiveHourPct,
+                    Dimmed = ratesDimmed,
                 };
             }
 
@@ -804,6 +808,7 @@ namespace CtxTray.Ui
                     Fraction = r.WeeklyPct / 100.0,
                     Level = Levels.ForWeekly(r, _config),
                     Percent = r.WeeklyPct,
+                    Dimmed = ratesDimmed,
                 };
             }
 

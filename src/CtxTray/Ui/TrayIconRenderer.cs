@@ -24,6 +24,12 @@ namespace CtxTray.Ui
         /// <summary>%。null なら「値が読めていない」として下地だけ描く。</summary>
         public double? Percent;
 
+        /// <summary>
+        /// 灰色で描く（レート枠の記録が止まっている・参考値のとき。判定は RateStall.IsDimmed）。
+        /// パネルの淡い行と同じく、注意・危険でも黄・赤にしない。バーの長さは記録された値のまま。
+        /// </summary>
+        public bool Dimmed;
+
         public bool HasValue { get { return Percent.HasValue; } }
     }
 
@@ -43,6 +49,7 @@ namespace CtxTray.Ui
     ///   percent … 同上。目印の代わりにいまの %（HUD と同じ丸め）。何の値かは色と並びで見分ける
     ///
     /// 色の規則はすべて共通で、HUD とも同じ（Theme.ColorFor）: 普段は値ごとの色、注意・危険になった値だけ黄・赤。
+    /// レート枠の記録が止まっている・参考値のときは、パネルの淡い行と同じ灰色（TrayGauge.Dimmed）。
     /// 以前の「危険時は背景を塗る（反転）」はやめた。1 個にまとめるモードでは
     /// どの値が危ないのかが分からなくなり、両モードで規則を揃えられないため。
     ///
@@ -129,11 +136,13 @@ namespace CtxTray.Ui
         }
 
         /// <summary>
-        /// 目印とバーの色。値が読めていなければ下地の色、読めていれば HUD と同じ規則（Theme.ColorFor）。
+        /// 目印とバーの色。値が読めていなければ下地の色、淡く出すときはパネルの淡い行と同じ灰色（TextSecondary）、
+        /// それ以外は HUD と同じ規則（Theme.ColorFor）。
         /// </summary>
         private static Color ColorFor(TrayGauge gauge, Theme theme)
         {
             if (gauge == null || !gauge.HasValue) return theme.TrayTrack;
+            if (gauge.Dimmed) return theme.TextSecondary;
             return theme.ColorFor(gauge.Value, gauge.Level);
         }
 

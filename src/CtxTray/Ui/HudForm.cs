@@ -1114,8 +1114,8 @@ namespace CtxTray.Ui
             }
 
             // Desktop 未起動や長時間更新なしのとき、使用中なのに記録が止まっているときは淡く出す。
-            var dimmed = _snapshot.Freshness == RateFreshness.Reference
-                         || _snapshot.Freshness == RateFreshness.Stalled;
+            // トレイアイコンも同じ判定で灰色にする（RateStall.IsDimmed）。
+            var dimmed = RateStall.IsDimmed(_snapshot.Freshness);
 
             DrawRow(g, body, bold, y,
                     Strings.Get("hud.fiveHour"), FiveHourResetText(r), false,

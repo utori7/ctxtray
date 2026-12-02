@@ -93,8 +93,8 @@ the terminal session's context kept updating. The Claude Code binary bundled wit
 VS Code extension also reports the product name "Claude Code", so a VS Code session is
 excluded the same way.
 
-The judgement is exposed as `freshness` in `ctxtray --json`. The panel greys out
-`reference` and `stalled` values.
+The judgement is exposed as `freshness` in `ctxtray --json`. The panel and the tray icon
+grey out `reference` and `stalled` values; the context value in the tray icon keeps its colour.
 
 `stalled` covers Claude Desktop that stops sampling while you keep working. On 2026-10-02
 Desktop wrote one sample right after it started and nothing for the next 40 minutes of use;

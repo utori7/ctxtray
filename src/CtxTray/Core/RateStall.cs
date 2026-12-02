@@ -23,6 +23,16 @@ namespace CtxTray.Core
     {
         public static readonly TimeSpan After = TimeSpan.FromMinutes(20);
 
+        /// <summary>
+        /// レート枠を淡く（灰色で）出すか。参考値（Desktop 未起動・24 時間以上記録なし）と、
+        /// 使用中なのに記録が止まっているとき。パネルとトレイアイコンが同じ判定を見るよう、ここ 1 か所で決める。
+        /// Behind（記録の後に使用あり、まだ 20 分たっていない）は普段の 15 分の間隔の内なので淡くしない。
+        /// </summary>
+        public static bool IsDimmed(RateFreshness freshness)
+        {
+            return freshness == RateFreshness.Reference || freshness == RateFreshness.Stalled;
+        }
+
         private DateTime _sampledAtUtc = DateTime.MinValue;
         private DateTime? _behindSinceUtc;
 

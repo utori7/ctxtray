@@ -280,7 +280,9 @@ namespace CtxTray
                                  TrayIconRenderer.PercentStyle, TrayIconRenderer.BarsStyle };
             const int columns = 3;
             // 数字の境目の段（1 桁・3 桁・値なし）。見本の 78/46/19 だけでは幅の違いが見られない。
-            const int extraRows = 1;
+            // 淡い段（レート枠の記録が止まっている・参考値のとき）。
+            // ★ 段は末尾に足す。README のトレイの画像はこの一覧の座標から切り出すので、既存の段の位置を変えない。
+            const int extraRows = 2;
 
             // 1 セル = 大きさごとに「実寸 + 余白 + 2 倍拡大 + 余白」。1 行にセルを 3 つ並べる。
             var cell = 0;
@@ -385,6 +387,39 @@ namespace CtxTray
                             }
                             var caption = gauge.Value + " " + (gauge.HasValue ? gauge.Percent.Value + "%" : "no value");
                             g.DrawString(caption, font, ink, cellX, y + 66);
+                        }
+                        y += rowH;
+
+                        // 淡い段: レート枠だけ灰色（5時間枠は危険のレベルでも灰色になることを見る）。
+                        // 1 個にまとめるモードでは、コンテキストのバーは色のまま。
+                        g.DrawString("dimmed rates", font, ink, 6, y + 24);
+                        var dimmedCells = new[]
+                        {
+                            new { Style = TrayIconRenderer.BarsStyle, Caption = "3 bars",
+                                  Gauges = new List<TrayGauge> { PreviewSample("context", Level.Normal),
+                                                                 DimmedSample("fiveHour", Level.Danger),
+                                                                 DimmedSample("weekly", Level.Normal) } },
+                            new { Style = TrayIconRenderer.LettersStyle, Caption = "fiveHour (letters)",
+                                  Gauges = new List<TrayGauge> { DimmedSample("fiveHour", Level.Danger) } },
+                            new { Style = TrayIconRenderer.GlyphsStyle, Caption = "weekly (glyphs)",
+                                  Gauges = new List<TrayGauge> { DimmedSample("weekly", Level.Normal) } },
+                        };
+                        for (var col = 0; col < columns; col++)
+                        {
+                            var c = dimmedCells[col];
+                            var cellX = labelW + cell * col;
+                            var x = cellX;
+                            foreach (var size in sizes)
+                            {
+                                using (var icon = TrayIconRenderer.Render(c.Gauges, c.Style, theme, size))
+                                using (var shot = icon.ToBitmap())
+                                {
+                                    g.DrawImage(shot, x, y + size / 2, size, size);
+                                    g.DrawImage(shot, x + size + 6, y, size * 2, size * 2);
+                                }
+                                x += size + 6 + size * 2 + 10;
+                            }
+                            g.DrawString(c.Caption, font, ink, cellX, y + 66);
                         }
                         y += rowH;
                     }
@@ -510,6 +545,13 @@ namespace CtxTray
         private static TrayGauge EdgeSample(string value, int pct, Level level)
         {
             return new TrayGauge { Value = value, Fraction = pct / 100.0, Percent = pct, Level = level };
+        }
+
+        private static TrayGauge DimmedSample(string value, Level level)
+        {
+            var gauge = PreviewSample(value, level);
+            gauge.Dimmed = true;
+            return gauge;
         }
 
         private static TrayGauge PreviewSample(string value, Level level)

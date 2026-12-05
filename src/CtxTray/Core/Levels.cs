@@ -49,18 +49,28 @@ namespace CtxTray.Core
     internal static class Levels
     {
         /// <summary>
-        /// コンテキストの「ウィンドウに対する割合」（1.0 = 上限）。分母不明なら null。
+        /// コンテキストの「自動圧縮のウィンドウに対する割合」（1.0 = ウィンドウ）。分母不明なら null。
         ///
-        /// トレイ・HUD・通知に出す % と同じ基準。閾値もこれと比べる。
+        /// トレイ・HUD・通知に出す % と同じ基準で、Desktop のインジケーターとも同じ。閾値もこれと比べる。
         /// 以前は「圧縮点までの到達率」で比べていたが、設定の 75 がパネルでは 73 で色が変わり、
         /// 分かりにくかった（2026-09-26 利用者の提案で変更）。
+        /// 分母は 0.14.0 まではモデルの上限だった。Claude Code が auto を 400K にして（2.1.334）、Desktop も
+        /// 400K に対する % を出すようになったので、自動圧縮のウィンドウに変えた（2026-12-06）。
         /// </summary>
         public static double? ContextRatio(SessionRow s)
         {
-            if (s == null || !s.ContextTokens.HasValue || !s.ContextLimit.HasValue) return null;
-            if (s.ContextLimit.Value <= 0) return null;
+            var window = ContextWindowOf(s);
+            if (s == null || !s.ContextTokens.HasValue || !window.HasValue) return null;
+            if (window.Value <= 0) return null;
 
-            return (double)s.ContextTokens.Value / s.ContextLimit.Value;
+            return (double)s.ContextTokens.Value / window.Value;
+        }
+
+        /// <summary>% の分母。行が組まれたときの自動圧縮のウィンドウ、無ければモデルの上限。</summary>
+        public static int? ContextWindowOf(SessionRow s)
+        {
+            if (s == null) return null;
+            return s.ContextWindow ?? s.ContextLimit;
         }
 
         // slackPts は通知の「下がった」判定（ヒステリシス）でだけ使う。

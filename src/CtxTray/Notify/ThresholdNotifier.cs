@@ -157,7 +157,7 @@ namespace CtxTray.Notify
                     //   分母が違うので、並べると足して 100 にならず、丸め誤差か不具合に見えた（2026-09-20）。
                     //   計算の根拠は HUD の行の詳細（hud.tipToCompact）と同じ。
                     var toCompact = Math.Max(0,
-                        CompactWindow.PointFor(config.AutoCompactWindow, s.ContextLimit ?? 0) - (s.ContextTokens ?? 0));
+                        CompactWindow.PointFor(Levels.ContextWindowOf(s) ?? 0) - (s.ContextTokens ?? 0));
 
                     var body = Strings.Format("notify.contextBody",
                         title,

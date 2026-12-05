@@ -29,6 +29,9 @@ namespace CtxTray.Collect
 
         /// <summary>分母が分からないモデルの確認の状態。無ければ「オフ」。</summary>
         public Func<string, DocsLookupState> DocsState { get; set; }
+
+        /// <summary>設定の autoCompactWindow（0 = auto）。% の分母になる自動圧縮のウィンドウを決める（Core/CompactWindow）。</summary>
+        public long AutoCompactWindow { get; set; }
     }
 
     /// <summary>

@@ -71,6 +71,7 @@ namespace CtxTray.Tests
                 Run("HUD widths: the name width that fits the highlight words", BadgeNameWidth);
                 Run("Levels with slack", LevelsSlack);
                 Run("Levels: context thresholds use the same % as the panel", LevelsContextWindowScale);
+                Run("Context %: the auto-compaction window is the denominator, as in Desktop", ContextWindowDenominator);
                 Run("Tray: running sessions only", TrayPicksRunning);
                 Run("Sessions: hide the ones that are not running", HideStoppedSessions);
                 Run("Sessions: the filtered-out rows are kept for the panel", HiddenSessionsKept);
@@ -537,11 +538,83 @@ namespace CtxTray.Tests
             Equal("967k", CompactWindow.Format(967000), "format 967k");
             Equal("123456", CompactWindow.Format(123456), "format a count that is not whole thousands");
 
-            // モデルの上限で切り詰める。既定では 1M のモデルが約 967K、200K のモデルは上限で圧縮する。
-            Equal(967000L, CompactWindow.PointFor(CompactWindow.Auto, 1000000), "default on a 1M model");
-            Equal(200000L, CompactWindow.PointFor(CompactWindow.Auto, 200000), "default on a 200K model is its limit");
-            Equal(500000L, CompactWindow.PointFor(500000, 1000000), "a set window on a 1M model");
-            Equal(200000L, CompactWindow.PointFor(500000, 200000), "a set window is capped at a smaller model's limit");
+            // ウィンドウ: auto はいまの 1M のモデルで 400K、ほかはモデルの上限。設定した値は上限で切り詰める。
+            Equal(400000L, CompactWindow.WindowFor(CompactWindow.Auto, 1000000, "claude-opus-5-5", 0), "auto on Opus 5.5 is 400K");
+            Equal(1000000L, CompactWindow.WindowFor(CompactWindow.Auto, 1000000, "claude-opus-4-6", 0), "auto on Opus 4.6 is its limit");
+            Equal(1000000L, CompactWindow.WindowFor(CompactWindow.Auto, 1000000, null, 0), "auto with no model is the limit");
+            Equal(200000L, CompactWindow.WindowFor(CompactWindow.Auto, 200000, "claude-haiku-4-5", 0), "auto on a 200K model is its limit");
+            Equal(1000000L, CompactWindow.WindowFor(1000000, 1000000, "claude-opus-5-5", 0), "/autocompact 1M");
+            Equal(500000L, CompactWindow.WindowFor(500000, 1000000, "claude-opus-5-5", 0), "a set window on a 1M model");
+            Equal(200000L, CompactWindow.WindowFor(500000, 200000, "claude-sonnet-4-5", 0), "a set window is capped at a smaller model's limit");
+
+            // ウィンドウを超えたセッション（会話の再開・予定タスクなど）は上限をウィンドウとみなす。
+            Equal(400000L, CompactWindow.WindowFor(CompactWindow.Auto, 1000000, "claude-opus-5-5", 400000), "at the window it is still 400K");
+            Equal(1000000L, CompactWindow.WindowFor(CompactWindow.Auto, 1000000, "claude-opus-5-5", 400001), "past it, the limit");
+            Equal(1000000L, CompactWindow.WindowFor(500000, 1000000, "claude-opus-5-5", 600000), "past a set window, the limit");
+
+            // auto が 400K になるモデル（公式ドキュメントが挙げる系統と版）。
+            foreach (var m in new[] { "claude-opus-5-5", "claude-opus-5", "claude-opus-4-8", "claude-opus-4-7", "claude-sonnet-5",
+                                      "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5", "claude-fable-5-1",
+                                      "claude-opus-4-7-20260101", "claude-opus-5-5[1m]", "Claude-Opus-5-5" })
+                Check(CompactWindow.AutoIs400K(m), m + " is 400K on auto");
+            foreach (var m in new[] { "claude-opus-4-6", "claude-sonnet-4-6", "claude-haiku-4-5-20251001", "claude-opus-4-5-20251101",
+                                      "claude-mythos-5", "claude-example-6", "opus", "", null })
+                Check(!CompactWindow.AutoIs400K(m), (m ?? "null") + " keeps its limit on auto");
+
+            // 圧縮の位置: 400K と 1M はドキュメントの値、ほかはウィンドウそのもの。
+            Equal(367000L, CompactWindow.PointFor(400000), "about 367K on a 400K window");
+            Equal(967000L, CompactWindow.PointFor(1000000), "about 967K on a 1M window");
+            Equal(200000L, CompactWindow.PointFor(200000), "a 200K model compacts at its limit");
+            Equal(500000L, CompactWindow.PointFor(500000), "other windows are taken as they are");
+        }
+
+        /// <summary>
+        /// % の分母は自動圧縮のウィンドウ（Desktop のインジケーターと同じ。105K / 400K で 26%、2026-12-06 利用者が確認）。
+        /// 0.14.0 まではモデルの上限（1M）で、同じ会話を 10% と出していた。
+        /// </summary>
+        private static void ContextWindowDenominator()
+        {
+            var path = Path.Combine(_temp, "session-window.jsonl");
+            File.WriteAllText(path, Usage("2026-12-06T00:42:00Z", "claude-opus-5-5", 4388, 0, 100000, 5) + "\n",
+                              new UTF8Encoding(false));
+
+            var row = SnapshotBuilder.BuildRow(path, "t", "id", "c", null, null, new LimitSources());
+            Equal(1000000, row.ContextLimit.Value, "the model's limit is kept");
+            Equal(400000, row.ContextWindow.Value, "the window is 400K on auto");
+            Equal(26.1, row.ContextPct.Value, "the same % as Desktop (104,388 / 400,000)");
+
+            var full = SnapshotBuilder.BuildRow(path, "t", "id", "c", null, null,
+                                                new LimitSources { AutoCompactWindow = 1000000 });
+            Equal(1000000, full.ContextWindow.Value, "/autocompact 1M");
+            Equal(10.4, full.ContextPct.Value, "a % of 1M");
+
+            var none = SnapshotBuilder.BuildRow(path, "t", "id", "c", null, null, null);
+            Equal(400000, none.ContextWindow.Value, "no sources means auto");
+
+            // 既定の 60 / 80 で: 300K は 75%（注意）、330K は 82.5%（危険）。
+            var c = new AppConfig();
+            Equal(0.60, c.ContextWarn, "the default warn is 60%");
+            Equal(0.80, c.ContextDanger, "the default danger is 80%");
+            Equal(Level.Warn, Levels.ForContext(new SessionRow { ContextTokens = 300000, ContextLimit = 1000000, ContextWindow = 400000 }, c),
+                  "300K of 400K is warn");
+            Equal(Level.Danger, Levels.ForContext(new SessionRow { ContextTokens = 330000, ContextLimit = 1000000, ContextWindow = 400000 }, c),
+                  "330K of 400K is danger");
+            Equal(Level.Normal, Levels.ForContext(new SessionRow { ContextTokens = 230000, ContextLimit = 1000000, ContextWindow = 400000 }, c),
+                  "230K of 400K is normal");
+
+            // 自動圧縮までの残りは 367K から（通知の本文）。
+            var h = new Harness(30);
+            h.Config.NotifyContext = NotifyLevels.Both;
+            h.Config.NotifyFiveHour = new NotifyLevels(false, false);
+            var snap = new Snapshot();
+            var r = Row("w", 300000, 1000000, true);
+            r.ContextWindow = 400000;
+            r.ContextPct = 75;
+            snap.Sessions.Add(r);
+            h.Notifier.Check(snap, h.Config);
+            h.Notifier.Pump();
+            Check(h.Shown.Count == 1 && h.Shown[0].Contains("67,000") && h.Shown[0].Contains("75%"),
+                  "367,000 - 300,000 = 67,000 at 75%: " + (h.Shown.Count > 0 ? h.Shown[0] : "(none)"));
         }
 
         /// <summary>
@@ -1187,6 +1260,7 @@ namespace CtxTray.Tests
             Check(a2.AgentType == null, "no .meta.json, no type");
             Equal(150000, a1.Tokens.Value, "tokens from the last turn");
             Equal(200000, a1.Limit.Value, "context window looked up like a session's");
+            Equal(200000, a1.Window.Value, "the auto-compaction window is the limit for this model");
             Equal(75.0, a1.Pct.Value, "percentage of the window");
             Equal(1, a1.Compactions, "one compact_boundary line");
 
@@ -1801,9 +1875,11 @@ namespace CtxTray.Tests
             Equal(Level.Danger, Levels.ForContext(new SessionRow { ContextTokens = 180000, ContextLimit = 200000 }, c),
                   "90% of a 200K window is danger");
 
-            var lowered = new AppConfig { ContextWarn = 0.75, ContextDanger = 0.90, AutoCompactWindow = 800000 };
-            Equal(Level.Warn, Levels.ForContext(new SessionRow { ContextTokens = 760000, ContextLimit = 1000000 }, lowered),
-                  "the compaction point does not move the thresholds");
+            // 分母は行の自動圧縮のウィンドウ（あれば）。800K のウィンドウで 600K は 75%。
+            Equal(Level.Warn, Levels.ForContext(new SessionRow { ContextTokens = 600000, ContextLimit = 1000000, ContextWindow = 800000 }, c),
+                  "the row's window is the denominator");
+            Equal(800000, Levels.ContextWindowOf(new SessionRow { ContextLimit = 1000000, ContextWindow = 800000 }).Value, "window first");
+            Equal(1000000, Levels.ContextWindowOf(new SessionRow { ContextLimit = 1000000 }).Value, "the limit without a window");
 
             Equal(Level.Normal, Levels.ForContext(new SessionRow { ContextTokens = 950000 }, c), "no limit, no level");
             Check(!Levels.ContextRatio(new SessionRow { ContextTokens = 1, ContextLimit = 0 }).HasValue, "zero limit gives no ratio");

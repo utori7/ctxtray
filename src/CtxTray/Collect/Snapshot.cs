@@ -78,7 +78,14 @@ namespace CtxTray.Collect
         public string Effort;
 
         public int? ContextTokens;
+        /// <summary>モデルのコンテキストウィンドウ（上限）。</summary>
         public int? ContextLimit;
+        /// <summary>
+        /// 自動圧縮のウィンドウ（% の分母、Core/CompactWindow.WindowFor）。Desktop のインジケーターと同じ分母。
+        /// auto のいまの 1M のモデルは 400K。無ければ ContextLimit を使う（Levels.ContextWindowOf）。
+        /// </summary>
+        public int? ContextWindow;
+        /// <summary>ContextWindow に対する %。</summary>
         public double? ContextPct;
 
         public DateTime? LastMeasuredUtc;
@@ -311,9 +318,17 @@ namespace CtxTray.Collect
                 row.ContextTokens = usage.PromptTokens;
                 row.LastMeasuredUtc = usage.AtUtc == DateTime.MinValue ? (DateTime?)null : usage.AtUtc;
 
-                // 分母が分からないモデルでは % を出さない。
-                if (limit.HasValue && limit.Value > 0)
-                    row.ContextPct = Math.Round(100.0 * usage.PromptTokens / limit.Value, 1);
+            }
+
+            // 分母は自動圧縮のウィンドウ（Desktop と同じ）。分からないモデルでは % を出さない。
+            if (limit.HasValue && limit.Value > 0)
+            {
+                var window = (int)Core.CompactWindow.WindowFor(
+                    modelLimits == null ? Core.CompactWindow.Auto : modelLimits.AutoCompactWindow,
+                    limit.Value, model, row.ContextTokens ?? 0);
+                row.ContextWindow = window;
+                if (row.ContextTokens.HasValue)
+                    row.ContextPct = Math.Round(100.0 * row.ContextTokens.Value / window, 1);
             }
 
             return row;

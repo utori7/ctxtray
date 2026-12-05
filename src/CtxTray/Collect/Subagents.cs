@@ -15,6 +15,8 @@ namespace CtxTray.Collect
         public string ModelName;        // 画面に出すモデル名。確かめた名前が無ければ null
         public int? Tokens;
         public int? Limit;
+        /// <summary>自動圧縮のウィンドウ（% の分母）。親の行の ContextWindow と同じ決め方。</summary>
+        public int? Window;
         public double? Pct;
         /// <summary>自動圧縮（compact_boundary）が起きた回数。</summary>
         public int Compactions;
@@ -170,8 +172,14 @@ namespace CtxTray.Collect
                 info.ModelName = ModelLimits.DisplayName(info.Model, modelLimits == null ? null : modelLimits.DocsNames);
             }
 
+            // サブエージェントも親と同じウィンドウを受け継ぐ（公式ドキュメント「Subagents」）。分母は親の行と同じ決め方。
             if (info.Tokens.HasValue && info.Limit.HasValue && info.Limit.Value > 0)
-                info.Pct = Math.Round(100.0 * info.Tokens.Value / info.Limit.Value, 1);
+            {
+                info.Window = (int)Core.CompactWindow.WindowFor(
+                    modelLimits == null ? Core.CompactWindow.Auto : modelLimits.AutoCompactWindow,
+                    info.Limit.Value, info.Model, info.Tokens.Value);
+                info.Pct = Math.Round(100.0 * info.Tokens.Value / info.Window.Value, 1);
+            }
 
             return info;
         }

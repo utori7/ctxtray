@@ -283,7 +283,8 @@ last 15 minutes. Checked on 2026-10-19 with Claude Code 2.1.299 (the copy bundle
 running subagents in the background, in the foreground and nested, and stopping one from the agent panel.
 
 - **Usage** is read the same way as a session's (the last `assistant` line with `usage`), and the context
-  window is looked up from the subagent's own model, so the percentage means the same thing.
+  window is looked up from the subagent's own model, with the auto-compact window worked out the same
+  way (see below), so the percentage means the same thing.
 - **Auto-compactions** are `{"type":"system","subtype":"compact_boundary"}` lines. They are counted
   from where the previous count stopped, so a long transcript is read in full only once.
 - **Running** is not recorded anywhere, so it is worked out from the last `user` or `assistant` line.
@@ -355,38 +356,51 @@ fill it in — the window already recorded is kept; a failed read waits 24 hours
 The panel and `--json` (`limit_source`) say where each denominator came from.
 `--status` and `--json` never connect; they only read that file.
 
-### Auto-compaction point
+### Auto-compact window and point
 
 ctxtray follows the Claude Code documentation
-([Set the auto-compact window](https://code.claude.com/docs/en/model-config#set-the-auto-compact-window),
-checked on 2026-10-01):
+([Context window and auto-compaction](https://code.claude.com/docs/en/model-config#context-window-and-auto-compaction),
+checked on 2026-12-06):
 
-- Without a set window, models running with a native 1M window compact "at about 967K tokens
-  by default", and other sessions (for example 200K models) compact at the model's context limit.
+- By default a session uses `auto`. On current models with a native 1M window (the Fable models,
+  Sonnet 5 and later, Haiku 5.5, Opus 4.7 and later) `auto` is a 400K window, and "compaction
+  runs at about 367K tokens". Other sessions (for example 200K models) compact at the model's
+  context limit.
+- With `/autocompact 1M`, "compaction runs at about 967K tokens".
 - `/autocompact`, `--autocompact`, the `autoCompactWindow` setting and
-  `CLAUDE_CODE_AUTO_COMPACT_WINDOW` set the window as a **token count** from 100K to 1M, and
-  "Claude Code caps the window at the model's context window".
+  `CLAUDE_CODE_AUTO_COMPACT_WINDOW` set the window as a **token count** of 100K or more, and
+  "Claude Code caps it at the model's context window".
+- Some sessions run on a larger window even on `auto`: a conversation resumed past 400K, a
+  scheduled task, or a Claude Code version before v2.1.334, for example.
 
-So ctxtray keeps one token count, `autoCompactWindow` in its own config file (`"auto"` by
-default, which stands for 967,000), and takes the point for each session as the smaller of that
-and the model's context window. With the default this gives 967K on a 1M model and 200K on a
-200K model, both as documented. The settings dialog accepts the same forms as `/autocompact`
+Claude Desktop's context indicator shows the share of this window (105K of 400K is 26%),
+so the context percentage in ctxtray uses the same denominator. For each session (and subagent,
+which inherits the window) ctxtray takes:
+
+- **the window**: its `autoCompactWindow` (`"auto"` by default) capped at the model's context
+  window, where `auto` is 400K for the model families above and the model's limit for any other.
+  If a session has more tokens than that window, it is running on a larger one, so ctxtray counts
+  it against the model's limit instead (this keeps the percentage at or below 100%).
+  `--json` gives it as `context_window`, next to the model's `context_limit`.
+- **the point**: about 367K on a 400K window and about 967K on a 1M window, as documented. For any
+  other window the documentation gives no figure, so ctxtray takes the window itself. The point
+  is used for the "tokens until auto-compaction" figure (row details and notifications) and for
+  the warning in the settings dialog.
+
+The settings dialog accepts the same forms as `/autocompact`
 (`200000`, `500k`, `1M`, a bare `100`–`1000` meaning thousands, `auto`).
-
 ctxtray does not read Claude Code's settings, so you enter the value you gave
-`/autocompact`. One value applies to every session; a project-level setting, `--autocompact`
-for one launch, or the environment variable is not picked up. When a window is set, ctxtray
-takes the point to be the window itself; whether Claude Code compacts exactly there or slightly
-before it has not been checked. The point is used only for the "tokens until auto-compaction"
-figure (row details and notifications) and for the warning in the settings dialog.
+`/autocompact`. One value applies to every session and model; a window saved for one model, a
+project-level setting, `--autocompact` for one launch, or the environment variable is not picked up.
 
 A config file from 0.9.0 or earlier holds `compactThreshold`, a share of the window, instead.
 It is carried over once: 0.967 (the old default) and 0.92 (an old placeholder value) become
 `"auto"`; any other value is read as a point on a 1M model (0.5 becomes 500,000).
 
-Context thresholds use the same percentage as the panel: a share of the window. The settings
-dialog warns in red when a context threshold is at or above the point on a 1M model (the
-earliest point as a share of the window), because such a colour would never appear there.
+Context thresholds (60% and 80% by default) use the same percentage as the panel: a share of the
+auto-compact window. The settings dialog warns in red when a context threshold is at or above the
+point on a current 1M model (about 92% of a 400K window on `auto`, the earliest point as a share of
+the window), because such a colour would never appear there.
 
 ### Notifications for warn and danger
 

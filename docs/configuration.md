@@ -22,9 +22,9 @@ ctxtray rewrites the file when you press OK in the dialog or move the panel.
 ```jsonc
 {
   "thresholds": {
-    // Context is a fraction of the window (0.75 = 75% on the panel).
-    // A value at or above auto-compaction (about 97% on 1M models by default) is never reached.
-    "context":  { "warn": 0.75, "danger": 0.90 },
+    // Context is a fraction of the auto-compact window (0.6 = 60% on the panel).
+    // A value at or above auto-compaction (about 92% on most 1M models by default) is never reached.
+    "context":  { "warn": 0.6,  "danger": 0.8 },
     "fiveHour": { "warn": 80,   "danger": 95 },
     "weekly":   { "warn": 80,   "danger": 95 }
   },

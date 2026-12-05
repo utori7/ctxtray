@@ -134,6 +134,7 @@ namespace CtxTray
                     Docs = docs.Limits(),
                     DocsNames = docs.Names(),
                     DocsState = m => docs.StateFor(m, fetch),
+                    AutoCompactWindow = config.AutoCompactWindow,
                 });
             }
             catch (Exception ex)
@@ -705,13 +706,13 @@ namespace CtxTray
                 },
             };
 
-            // 770K は 77%。既定の注意（75%）を超え、値の色が黄に替わる例になる。
-            // 危険の見本は 940K（94%）。
+            // 分母は auto の 400K（Opus 5 は 400K になるモデル）。268K は 67%。既定の注意（60%）を超え、
+            // 値の色が黄に替わる例になる。危険の見本は 344K（86%）。
             snap.Sessions.Add(SampleRow(japanese ? "認証まわりの整理" : "Refactor auth module",
-                                        danger ? 940000 : 770000, true, false, true));
+                                        danger ? 344000 : 268000, true, false, true));
             snap.Sessions.Add(SampleRow(japanese ? "不安定なテストの修正" : "Fix flaky tests",
-                                        338000, false, false, state != "stopped"));
-            snap.Sessions.Add(SampleRow("my-project", 221000, false, true, true));
+                                        135000, false, false, state != "stopped"));
+            snap.Sessions.Add(SampleRow("my-project", 88000, false, true, true));
 
             // README の画像: 状態の丸を見せる（応答中・承認待ち・未読・終わった）。
             // 3 行（未読なし）と 4 行の実寸の見本から、利用者が 4 行を選んだ（2026-10-03）。
@@ -720,7 +721,7 @@ namespace CtxTray
                 snap.Sessions[0].Activity = Core.SessionActivity.Busy;
                 snap.Sessions[1].Activity = Core.SessionActivity.WaitingPermission;
                 snap.Sessions[2].Activity = Core.SessionActivity.Idle;
-                var unread = SampleRow(japanese ? "README の見直し" : "Review README", 152000, false, false);
+                var unread = SampleRow(japanese ? "README の見直し" : "Review README", 61000, false, false);
                 unread.Activity = Core.SessionActivity.Unread;
                 snap.Sessions.Insert(2, unread);
             }
@@ -731,13 +732,13 @@ namespace CtxTray
                 snap.Sessions[0].Activity = Core.SessionActivity.Busy;
                 snap.Sessions[1].Activity = Core.SessionActivity.WaitingPermission;
                 snap.Sessions[2].Activity = Core.SessionActivity.WaitingInput;
-                var unread = SampleRow(japanese ? "README の見直し" : "Review README", 152000, false, false);
+                var unread = SampleRow(japanese ? "README の見直し" : "Review README", 61000, false, false);
                 unread.Activity = Core.SessionActivity.Unread;
                 snap.Sessions.Add(unread);
-                var idle = SampleRow(japanese ? "設定画面の調整" : "Tidy settings window", 96000, false, false);
+                var idle = SampleRow(japanese ? "設定画面の調整" : "Tidy settings window", 38000, false, false);
                 idle.Activity = Core.SessionActivity.Idle;
                 snap.Sessions.Add(idle);
-                var action = SampleRow(japanese ? "リリースの準備" : "Prepare the release", 64000, false, false);
+                var action = SampleRow(japanese ? "リリースの準備" : "Prepare the release", 26000, false, false);
                 action.Activity = Core.SessionActivity.UnreadNeedsAction;
                 snap.Sessions.Add(action);
             }
@@ -746,11 +747,11 @@ namespace CtxTray
             if (state == "subagents")
             {
                 foreach (var row in snap.Sessions) row.Activity = Core.SessionActivity.Busy;
-                snap.Sessions[0].Subagents.Add(SampleSubagent("Explore", null, 184000, 0));
-                snap.Sessions[0].Subagents.Add(SampleSubagent("general-purpose", null, 96000, 0));
-                snap.Sessions[1].Subagents.Add(SampleSubagent("fork", japanese ? "テストの追加" : "Add tests", 842000, 0));
-                snap.Sessions[1].Subagents.Add(SampleSubagent("Explore", null, 222000, 1));
-                snap.Sessions[2].Subagents.Add(SampleSubagent("Plan", null, 931000, 0));
+                snap.Sessions[0].Subagents.Add(SampleSubagent("Explore", null, 74000, 0));
+                snap.Sessions[0].Subagents.Add(SampleSubagent("general-purpose", null, 38000, 0));
+                snap.Sessions[1].Subagents.Add(SampleSubagent("fork", japanese ? "テストの追加" : "Add tests", 270000, 0));
+                snap.Sessions[1].Subagents.Add(SampleSubagent("Explore", null, 89000, 1));
+                snap.Sessions[2].Subagents.Add(SampleSubagent("Plan", null, 350000, 0));
             }
             return snap;
         }
@@ -758,6 +759,7 @@ namespace CtxTray
         private static SubagentInfo SampleSubagent(string type, string description, int tokens, int compactions)
         {
             const int limit = 1000000;
+            var window = (int)Core.CompactWindow.WindowFor(Core.CompactWindow.Auto, limit, "claude-opus-5", tokens);
             return new SubagentInfo
             {
                 AgentType = type,
@@ -765,7 +767,8 @@ namespace CtxTray
                 Model = "claude-opus-5",
                 Tokens = tokens,
                 Limit = limit,
-                Pct = Math.Round(100.0 * tokens / limit, 1),
+                Window = window,
+                Pct = Math.Round(100.0 * tokens / window, 1),
                 Compactions = compactions,
                 LastWriteUtc = DateTime.UtcNow,
                 Running = true,
@@ -776,6 +779,7 @@ namespace CtxTray
                                             bool alive = true)
         {
             const int limit = 1000000;
+            var window = (int)Core.CompactWindow.WindowFor(Core.CompactWindow.Auto, limit, "claude-opus-5", tokens);
             return new SessionRow
             {
                 Title = title,
@@ -784,7 +788,8 @@ namespace CtxTray
                 LimitSource = LimitSource.BuiltIn,
                 ContextTokens = tokens,
                 ContextLimit = limit,
-                ContextPct = Math.Round(100.0 * tokens / limit, 1),
+                ContextWindow = window,
+                ContextPct = Math.Round(100.0 * tokens / window, 1),
                 IsActive = active,
                 IsExternal = external,
                 ProcessAlive = alive,
@@ -879,6 +884,8 @@ namespace CtxTray
                     .Add("effort", s.Effort)
                     .Add("context_tokens", s.ContextTokens)
                     .Add("context_limit", s.ContextLimit)
+                    // % の分母（自動圧縮のウィンドウ。auto のいまの 1M のモデルは 400K）。
+                    .Add("context_window", s.ContextWindow)
                     .Add("context_pct", s.ContextPct)
                     .Add("last_measured", LocalOrNull(s.LastMeasuredUtc))
                     .Add("last_activity", LocalOrNull(s.LastActivityUtc))
@@ -913,6 +920,7 @@ namespace CtxTray
                     .Add("model_name", a.ModelName)
                     .Add("context_tokens", a.Tokens)
                     .Add("context_limit", a.Limit)
+                    .Add("context_window", a.Window)
                     .Add("context_pct", a.Pct)
                     .Add("compactions", a.Compactions)
                     .Add("running", a.Running)
@@ -1031,7 +1039,7 @@ namespace CtxTray
                 else
                 {
                     Console.WriteLine("{0} {1,5:0.0}%  {2,9:N0} / {3:N0}  {4}", prefix,
-                        s.ContextPct.Value, s.ContextTokens ?? 0, s.ContextLimit ?? 0,
+                        s.ContextPct.Value, s.ContextTokens ?? 0, Core.Levels.ContextWindowOf(s) ?? 0,
                         Bar(s.ContextPct.Value));
                 }
             }

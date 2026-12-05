@@ -877,10 +877,11 @@ namespace CtxTray.Ui
             _hysteresis = Number(0, 50);
             Row("set.hysteresis", Flow(Text_("set.hysteresisPre"), _hysteresis, Text_("set.hysteresisUnit")));
             // 例の数字は欄の値に合わせる（固定の例だと、値を変えたときに説明と食い違う）。
-            // 例はこの値が効くコンテキスト（既定の注意 75%）で書く。5時間枠・週間枠はリセットで必ず 0% に戻るので効かない。
+            // 例はこの値が効くコンテキスト（既定の注意）で書く。5時間枠・週間枠はリセットで必ず 0% に戻るので効かない。
             var hysteresisHint = Hint(null);
             EventHandler showExample = (s, e) =>
-                hysteresisHint.Text = Strings.Format("set.hysteresisHint", Math.Max(0, 75 - (int)_hysteresis.Value));
+                hysteresisHint.Text = Strings.Format("set.hysteresisHint",
+                    Math.Max(0, ExampleWarn - (int)_hysteresis.Value), ExampleWarn);
             _hysteresis.ValueChanged += showExample;
             showExample(null, EventArgs.Empty);
             _minRepeat = Number(0, 1440);
@@ -1204,12 +1205,28 @@ namespace CtxTray.Ui
             return _compactCustom;
         }
 
+        /// <summary>再通知の補足の例に使う、コンテキストの既定の注意（%）。</summary>
+        private static readonly int ExampleWarn = (int)Math.Round(new AppConfig().ContextWarn * 100);
+
+        /// <summary>いまの 1M のモデル（auto が 400K になるもの）でのウィンドウ。設定の説明と赤字の判定に使う。</summary>
+        private static long WindowOn1M(long setting)
+        {
+            return CompactWindow.WindowFor(setting, CompactWindow.Max, "claude-opus-5-5", 0);
+        }
+
+        /// <summary>1M のモデルで自動圧縮が起きる位置を、ウィンドウに対する %（パネルと同じ基準）で。</summary>
+        private static double CompactPctOn1M(long setting)
+        {
+            var window = WindowOn1M(setting);
+            return 100.0 * CompactWindow.PointFor(window) / window;
+        }
+
         private void UpdateCompactInfo()
         {
             if (_compactInfo == null) return;
-            var window = Core.CompactWindow.PointFor(CompactFromScreen(), 1000000);
-            _compactInfo.Text = Strings.Format("set.compact1M", Core.CompactWindow.Format(window),
-                                               Core.PercentText.Format(window / 10000.0));
+            var setting = CompactFromScreen();
+            _compactInfo.Text = Strings.Format("set.compact1M", Core.CompactWindow.Format(WindowOn1M(setting)),
+                                               Core.PercentText.Format(CompactPctOn1M(setting)));
             // しきい値と通知のタブの「自動圧縮以上」の赤字も、この値で決まる。
             UpdateThresholdOrderWarning();
         }
@@ -2105,7 +2122,7 @@ namespace CtxTray.Ui
             // 自動圧縮の位置は全般タブの欄（保存前の値）から。割合がいちばん小さくなる 1M のモデルで比べる
             // （200K のモデルは上限で圧縮するので、99% でも色は変わる）。
             if (_ctxOverCompactWarning == null) return;
-            var compactPct = CompactWindow.PointFor(CompactFromScreen(), 1000000) / 10000.0;
+            var compactPct = CompactPctOn1M(CompactFromScreen());
             var over = (double)_ctxWarn.Value >= compactPct || (double)_ctxDanger.Value >= compactPct;
             _ctxOverCompactWarning.Visible = over;
             if (over)

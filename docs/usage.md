@@ -117,7 +117,7 @@ Two arrangements, switchable in Settings:
 You choose which values to show, and the choice applies to both arrangements.
 
 Where an icon shows context, it uses the **running** session with the **highest percentage**
-(a share of that model's context window, the same number as the panel).
+(a share of the auto-compact window, the same number as the panel).
 Hidden and grey sessions are not considered; if no session is running, the context bar is empty.
 
 ## Reading the rate limits
@@ -157,33 +157,37 @@ panel colours, the tray icon colour, and the notifications together. There is no
 numbers for each. The tab shows the actual warn and danger colours next to the numbers.
 
 For each value you choose whether warn, danger, or both send a notification.
-With context set to danger only, for example, the colour still changes at 75% but you are
-notified only above 90%. Context notifications come per session, so this helps when you work
+With context set to danger only, for example, the colour still changes at 60% but you are
+notified only above 80%. Context notifications come per session, so this helps when you work
 in several sessions at once. When a value crosses both levels at once (ctxtray starting while a
 value is already in danger, for example), you get one notification, for the higher of the
 levels you chose.
 
 **Notify again** decides whether a value that drops and rises again is announced again.
-With a context threshold of 75% and **Notify again** at 10%, a session that falls below 65% after
-auto-compaction and then passes 75% again is announced again.
+With a context threshold of 60% and **Notify again** at 10%, a session that falls below 50% after
+auto-compaction and then passes 60% again is announced again.
 
 ## Where auto-compaction happens
 
-ctxtray shows "tokens until auto-compaction" in the row details and the notifications. It works
-out where that happens without reading Claude Code's settings.
+The context percentage is, as in Claude Desktop's indicator, a share of the **auto-compact window**.
+The row details and the notifications also show "tokens until auto-compaction". ctxtray works
+both out without reading Claude Code's settings.
 
-- By default (**Claude Code default**), as the
-  [Claude Code docs](https://code.claude.com/docs/en/model-config#default-auto-compact-thresholds)
-  describe, models with a 1M context window are taken to compact at about 967K tokens and other
-  models (such as 200K ones) at their limit.
+- By default (**Claude Code default**), it follows the
+  [Claude Code docs](https://code.claude.com/docs/en/model-config#default-auto-compact-thresholds):
+  - Fable, Sonnet 5 and later, Haiku 5.5 and later, Opus 4.7 and later: the window is 400K tokens,
+    and compaction runs at about 367K tokens (92%)
+  - other models (such as 200K ones): the window is the model's limit, and compaction runs there
 - If you changed it with `/autocompact`, choose **Custom** under **Auto-compaction** in
   **Settings > General** and enter the same value (`500k`, `1M`, `500000`, … — the same forms as
   `/autocompact`). As in Claude Code, the value is capped at each model's context window.
+  With `1M`, compaction is taken to run at about 967K tokens (97%).
+- A session with more tokens than its window (a conversation past 400K that you resumed, or a
+  scheduled task, for example) is counted against the model's limit instead.
 
-Changing this does not change Claude Code. The value applies to every session, so a project's own
-setting, `--autocompact` at launch, or the `CLAUDE_CODE_AUTO_COMPACT_WINDOW` environment variable
-is not picked up. It is used only for the "tokens until auto-compaction" figure and for the
-warning in Settings; it does not affect the panel's percentages or colours.
+Changing this does not change Claude Code. The value applies to every session and model, so a
+window you saved for one model with `/autocompact`, a project's own setting, `--autocompact` at
+launch, or the `CLAUDE_CODE_AUTO_COMPACT_WINDOW` environment variable is not picked up.
 
 A context threshold at or above the auto-compaction point is never reached, because the
 conversation is compacted first. Settings warns about this in red.
@@ -210,7 +214,8 @@ instead of the panel getting wider.
 
 ## Model context windows
 
-No file records the denominator of the context %, so it comes from the model name:
+No file records a model's context window, which sets the denominator of the context %
+(the auto-compact window), so it comes from the model name:
 your settings first, then the built-in table, then values fetched from the official docs.
 A model found in none of them **shows `?%` instead of a percentage**; hover over the row
 to see why and what you can do. A wrong denominator is worse than an honest blank, so ctxtray

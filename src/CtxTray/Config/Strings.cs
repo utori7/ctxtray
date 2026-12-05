@@ -414,7 +414,8 @@ namespace CtxTray.Config
             { "set.danger",        new[] { "危険",                 "Danger" } },
             { "set.ctxThreshold",  new[] { "コンテキスト",          "Context" } },
             // 自動圧縮の位置以上の値は、その色になる前に圧縮されるので起きない。値は勝手に直さず知らせる。
-            // 位置はモデルで違う（200K のモデルは上限）ので、いちばん早く圧縮する 1M のモデルの % で書く。
+            // 位置はモデルで違う（200K のモデルは上限）ので、いちばん早く圧縮する 1M のモデルの % で書く
+            // （auto なら 400K のウィンドウの約 92%）。
             { "set.ctxOverCompact",new[] { "自動圧縮（1M のモデルで {0}%）以上の値では、色の変化も通知も起きません。",
                                            "At or above auto-compaction ({0}% on 1M models), this never shows." } },
             { "set.fhThreshold",   new[] { "5時間枠",              "5-hour limit" } },
@@ -450,8 +451,8 @@ namespace CtxTray.Config
             { "set.hysteresisPre", new[] { "しきい値より",         "after falling" } },
             { "set.hysteresisUnit",new[] { "% 下がってから",       "% below the threshold" } },
             // 補足の幅（Hint の MaximumSize）で語の途中から折り返さないよう、場面ごとに改行して 1 行ずつに収める。
-            { "set.hysteresisHint",new[] { "値が下がって再び上がったとき、もう一度通知するかを決めます。\n例（コンテキストのしきい値 75%）:\n・自動圧縮で {0}% 未満に下がった → 75% 以上で再び通知\n・{0}% 以上までしか下がらない → 通知しない",
-                                           "Whether to notify again after a value drops and rises again.\nExample (context threshold 75%):\n• Below {0}% after auto-compaction → notified at 75%\n• Stays at {0}% or above → not notified" } },
+            { "set.hysteresisHint",new[] { "値が下がって再び上がったとき、もう一度通知するかを決めます。\n例（コンテキストのしきい値 {1}%）:\n・自動圧縮で {0}% 未満に下がった → {1}% 以上で再び通知\n・{0}% 以上までしか下がらない → 通知しない",
+                                           "Whether to notify again after a value drops and rises again.\nExample (context threshold {1}%):\n• Below {0}% after auto-compaction → notified at {1}%\n• Stays at {0}% or above → not notified" } },
             { "set.minRepeat",     new[] { "通知の最小間隔",        "Minimum interval" } },
             { "set.minutes",       new[] { "分",                   "min" } },
             { "set.seconds",       new[] { "秒",                   "s" } },
@@ -465,7 +466,7 @@ namespace CtxTray.Config
             { "set.language",      new[] { "言語",                 "Language" } },
             { "set.langAuto",      new[] { "自動（Windows の設定に合わせる）", "Automatic (follow Windows)" } },
             { "set.poll",          new[] { "更新間隔",             "Refresh interval" } },
-            // 右に「97%（Claude Code の既定値）」が並ぶので、名前は「自動圧縮」だけで足りる。
+            // 右に「Claude Code の既定値」と「1M のモデルは 400k（92% で圧縮）」が並ぶので、名前は「自動圧縮」だけで足りる。
             // 項目名の列に 1 行で収まらなかった「自動圧縮が起きる使用率」から短くした（2026-09-27、利用者の決定）。
             { "set.compactPoint",  new[] { "自動圧縮",             "Auto-compaction" } },
             // /autocompact と同じ書き方で入力する（Core/CompactWindow）。2026-10-01、利用者と決めた形。
@@ -474,7 +475,8 @@ namespace CtxTray.Config
             { "set.compactAuto",   new[] { "Claude Code の既定値", "Claude Code default" } },
             { "set.compactSet",    new[] { "指定する",             "Custom" } },
             { "set.compactPrompt", new[] { "例: 500k",             "e.g. 500k" } },
-            { "set.compact1M",     new[] { "1M のモデルで {0}（{1}%）", "{0} ({1}%) on 1M models" } },
+            // {0} はウィンドウ（% の分母）、{1} は圧縮が起きる位置をそのウィンドウに対する % で（パネルの % と同じ基準）。
+            { "set.compact1M",     new[] { "1M のモデルは {0}（{1}% で圧縮）", "{0} on 1M models (compacts at {1}%)" } },
             { "set.compactInvalid",new[] { "「{0}」は使えません。100k〜1M の値を入力してください。",
                                            "\"{0}\" can't be used. Enter a value from 100k to 1M." } },
             { "set.compactHint",   new[] { "ここを変えても Claude Code の動作は変わりません。\n/autocompact で変えたときだけ、同じ値を指定してください。",

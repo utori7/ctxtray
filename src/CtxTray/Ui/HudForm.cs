@@ -1218,9 +1218,11 @@ namespace CtxTray.Ui
                     fraction = 0;
                 }
 
+                // 分母は % と同じ自動圧縮のウィンドウ（Desktop の「10.5万/40万」と同じ）。
+                var window = Levels.ContextWindowOf(s);
                 var tokens = _config.HudShowTokens && s.ContextTokens.HasValue
                     ? Compact(s.ContextTokens.Value) + "/"
-                      + (s.ContextLimit.HasValue ? Compact(s.ContextLimit.Value) : "?")
+                      + (window.HasValue ? Compact(window.Value) : "?")
                     : null;
 
                 var modelText = ModelRowText(s);
@@ -1527,15 +1529,15 @@ namespace CtxTray.Ui
 
             if (s.ContextTokens.HasValue)
             {
-                if (s.ModelKnown && s.ContextLimit.HasValue && s.ContextPct.HasValue)
+                var window = Levels.ContextWindowOf(s);
+                if (s.ModelKnown && window.HasValue && s.ContextPct.HasValue)
                 {
                     lines.Add(new TipLine(Strings.Format("hud.tipTokens",
-                        Thousands(s.ContextTokens.Value), Thousands(s.ContextLimit.Value),
+                        Thousands(s.ContextTokens.Value), Thousands(window.Value),
                         PercentText.Format(s.ContextPct.Value)), false, false));
 
-                    // 自動圧縮の位置は設定の autoCompactWindow をモデルの上限で切り詰めたもの。通知の本文と同じ根拠。
-                    var left = (int)(CompactWindow.PointFor(_config.AutoCompactWindow, s.ContextLimit.Value)
-                                     - s.ContextTokens.Value);
+                    // 自動圧縮の位置はウィンドウから（Core/CompactWindow.PointFor）。通知の本文と同じ根拠。
+                    var left = (int)(CompactWindow.PointFor(window.Value) - s.ContextTokens.Value);
                     if (left > 0)
                         lines.Add(new TipLine(Strings.Format("hud.tipToCompact", Thousands(left)), false, false));
 
@@ -1585,9 +1587,9 @@ namespace CtxTray.Ui
             {
                 var name = SubagentName(a);
                 string text;
-                if (a.Pct.HasValue && a.Tokens.HasValue && a.Limit.HasValue)
+                if (a.Pct.HasValue && a.Tokens.HasValue && a.Window.HasValue)
                     text = Strings.Format("hud.tipSubLine", name, PercentText.Format(a.Pct.Value),
-                                          Compact(a.Tokens.Value), Compact(a.Limit.Value));
+                                          Compact(a.Tokens.Value), Compact(a.Window.Value));
                 else if (a.Tokens.HasValue)
                     text = Strings.Format("hud.tipSubTokens", name, Thousands(a.Tokens.Value));
                 else
